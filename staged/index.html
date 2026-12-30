@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="th">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>เกมฝึกนับ</title>
+<style>
+body { font: 1rem system-ui, sans-serif; background: #f7fafc; color: #183153; }
+main { max-width: 34rem; margin: 3rem auto; padding: 1rem; }
+button { min-height: 44px; padding: .5rem 1rem; margin: .25rem; }
+</style>
+
+<main>
+  <h1>เกมฝึกนับ</h1>
+  <p>2 + 2 เท่ากับเท่าไร</p>
+  <button type="button" data-answer="3">3</button>
+  <button type="button" data-answer="4">4</button>
+  <p aria-live="polite">คะแนน <output id="score">0</output> / 100</p>
+  <button type="button" id="reset">เริ่มใหม่</button>
+</main>
+<script>
+const choices = document.querySelectorAll('[data-answer]');
+const score = document.getElementById('score');
+
+for (const choice of choices) {
+  choice.addEventListener('click', () => {
+    score.value = choice.dataset.answer === '4' ? 100 : 0;
+    for (const button of choices) button.disabled = true;
+  });
+}
+
+document.getElementById('reset').addEventListener('click', () => {
+  score.value = 0;
+  for (const button of choices) button.disabled = false;
+});
+</script>
+</html>
