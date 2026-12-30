@@ -1,0 +1,74 @@
+name: MPPLUS synthetic canary Pages
+on:
+  workflow_dispatch:
+    inputs:
+      commit_sha:
+        description: "Exact separately approved main-history commit"
+        required: true
+        type: string
+      expected_artifact_sha256:
+        description: "Exact approved synthetic HTML SHA256"
+        required: true
+        type: string
+permissions:
+  contents: read
+concurrency:
+  group: mpplus-canary-pages
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.repository == 'kongillaz/mpplus-publish-bridge-canary' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - name: Validate exact inputs
+        env:
+          SHA: ${{ inputs.commit_sha }}
+          ART: ${{ inputs.expected_artifact_sha256 }}
+        run: |
+          set -euo pipefail
+          [[ "$SHA" =~ ^[0-9a-f]{40}$ ]]
+          [[ "$ART" =~ ^[0-9a-f]{64}$ ]]
+      - name: Checkout exact commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          ref: ${{ inputs.commit_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Verify main-history commit and build two-path allowlist
+        env:
+          SHA: ${{ inputs.commit_sha }}
+          ART: ${{ inputs.expected_artifact_sha256 }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$SHA"
+          git merge-base --is-ancestor "$SHA" refs/remotes/origin/main
+          test ! -L staged && test ! -L staged/index.html && test -f staged/index.html
+          test "$(sha256sum staged/index.html | cut -d ' ' -f1)" = "$ART"
+          test ! -e public && test ! -L public
+          mkdir -p public/games/synthetic-fixture
+          cp staged/index.html public/index.html
+          cp staged/index.html public/games/synthetic-fixture/index.html
+          for p in public/index.html public/games/synthetic-fixture/index.html; do
+            test ! -L "$p" && test -f "$p"
+            test "$(sha256sum "$p" | cut -d ' ' -f1)" = "$ART"
+            test "$(wc -c < "$p")" = "$(wc -c < staged/index.html)"
+          done
+          cmp public/index.html public/games/synthetic-fixture/index.html
+          test -z "$(find public -type l -print)"
+          test "$(find public -type f | wc -l)" -eq 2
+          test "$(find public -mindepth 1 -type d | wc -l)" -eq 2
+          test -z "$(find public ! -type d ! -type f -print)"
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf
+        with:
+          path: public
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346
